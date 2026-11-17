@@ -191,6 +191,18 @@ if DOVI:
     subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dovi_rpu.py'), '--inject', ENC_OUT, RPU, ENC_OUT + '.inj'], check=True)
     os.replace(ENC_OUT + '.inj', ENC_OUT)
     subprocess.run(['MP4Box', '-quiet', '-add', f'{ENC_OUT}:dvp=8.4:fps={num}/{den}', '-add', AUD, '-new', OUT], check=True)
+    # MP4Box сам вычисляет dv_level (дал 5 вместо 4) — ставим уровень как в исходнике
+    src_lvl = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream_side_data=dv_level',
+                                  '-of', 'csv=p=0', SRC], capture_output=True, text=True).stdout.strip().strip(',') or 0)
+    if src_lvl:
+        import mmap
+        with open(OUT, 'r+b') as fh:
+            mm = mmap.mmap(fh.fileno(), 0)
+            for tag in (b'dvvC', b'dvcC', b'dvwC'):
+                bi = mm.find(tag)
+                if bi > 0:
+                    o = bi + 4; prof = mm[o + 2] >> 1
+                    mm[o + 2] = (prof << 1) | (src_lvl >> 5); mm[o + 3] = ((src_lvl & 31) << 3) | (mm[o + 3] & 7); mm.flush(); break
     subprocess.run(['rm', '-f', HEVC, RPU, KEEP, ENC_OUT])
 subprocess.run(['rm', '-f', AUD])
 print(f'кадров {n}, длительность {n / FPS:.2f} с (было {NSRC / FPS:.2f}), HDR: {HLG}, Dolby Vision: {DOVI}, зум {min(zs):.2f}–{max(zs):.2f}')
