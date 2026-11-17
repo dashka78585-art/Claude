@@ -15,5 +15,5 @@ const defaults: OverlayProps = {
 export const RemotionRoot: React.FC = () => (
   <Composition id="Overlay" component={Overlay} fps={30} width={1080} height={1920}
     durationInFrames={defaults.durationInFrames} defaultProps={defaults}
-    calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames })} />
+    calculateMetadata={({ props }) => ({ durationInFrames: props.durationInFrames, fps: props.fps ?? 30 })} />
 );

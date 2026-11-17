@@ -4,12 +4,23 @@
 Использование: python3 dovi_rpu.py <src.hevc (Annex B)> <keep.json — индексы оставленных кадров> <out_rpu.bin>
               python3 dovi_rpu.py --inject <encoded.hevc без B-кадров> <rpu.bin> <out.hevc>
 Пишет RPU в формате x265 (--dolby-vision-rpu): каждый RPU — 00 00 00 01 + NAL типа 62, по одному на кадр, в порядке показа.
-Требует исходник без B-кадров (у айфона has_b_frames=0) — тогда порядок декодирования = порядок показа.
+Если в исходнике B-кадры (айфон 60 к/с: has_b_frames=2), передать 4-м аргументом сам файл (.mov) — RPU переставятся в порядок показа по позициям пакетов.
 """
 import json, re, sys
 
 
-def extract(src, keep_path, out):
+def display_order(container):
+    """Индексы пакетов (в порядке декодирования) для каждого кадра в порядке показа — нужно, если в исходнике есть B-кадры."""
+    import subprocess
+    pk = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'packet=pos', '-of', 'csv=p=0', container],
+                        capture_output=True, text=True, check=True).stdout.split()
+    fr = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'frame=pkt_pos', '-of', 'csv=p=0', container],
+                        capture_output=True, text=True, check=True).stdout.split()
+    idx = {p.strip(','): i for i, p in enumerate(pk)}
+    return [idx[p.strip(',')] for p in fr]
+
+
+def extract(src, keep_path, out, container=None):
     data = open(src, 'rb').read()
     starts = [m.start() for m in re.finditer(b'\x00\x00\x01', data)]
     rpus, cur_has_vcl, pending = [], False, None
@@ -26,9 +37,12 @@ def extract(src, keep_path, out):
             frames[-1] = nal
     missing = sum(f is None for f in frames)
     keep = json.load(open(keep_path))
+    order = display_order(container) if container else list(range(len(frames)))
+    if len(order) != len(frames):
+        sys.exit(f'кадров показа {len(order)} ≠ кадров в потоке {len(frames)}')
     with open(out, 'wb') as f:
         for k in keep:
-            f.write(b'\x00\x00\x00\x01' + frames[k])
+            f.write(b'\x00\x00\x00\x01' + frames[order[k]])
     print(f'кадров в исходнике: {len(frames)}, без RPU: {missing}, записано RPU: {len(keep)}')
 
 
@@ -61,4 +75,4 @@ def inject(hevc_in, rpu_bin, hevc_out):
 
 if __name__ == '__main__':
     if sys.argv[1] == '--inject': inject(*sys.argv[2:5])
-    else: extract(*sys.argv[1:4])
+    else: extract(*sys.argv[1:5])

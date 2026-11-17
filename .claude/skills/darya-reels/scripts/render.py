@@ -45,7 +45,7 @@ if '--props-out' in sys.argv:
              'chunks': [[o2n(s), o2n(ch[i + 1][0]) if i + 1 < len(ch) else len(keep) / FPS, h]
                         for i, (s, h) in enumerate(ch) if s < end_o],
              'inserts': [dict(x, start=o2n(x['start']), end=o2n(x['end']), beats=[o2n(b) for b in x.get('beats', [])]) for x in P.get('inserts', [])],
-             'durationInFrames': len(keep)}
+             'durationInFrames': len(keep), 'fps': FPS}
     json.dump(props, open(sys.argv[sys.argv.index('--props-out') + 1], 'w'), ensure_ascii=False, indent=1)
     print(f"props: {len(props['chunks'])} фрагментов, {len(keep)} кадров"); sys.exit(0)
 OVERLAY = LAY.endswith(('.mov', '.webm', '.mkv'))
@@ -151,7 +151,7 @@ if DOVI:
     HEVC = OUT + '.src.hevc'; RPU = OUT + '.rpu.bin'; KEEP = OUT + '.keep.json'
     subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', SRC, '-c:v', 'copy', '-bsf:v', 'hevc_mp4toannexb', '-f', 'hevc', HEVC], check=True)
     json.dump(keep, open(KEEP, 'w'))
-    subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dovi_rpu.py'), HEVC, KEEP, RPU], check=True)
+    subprocess.run(['python3', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dovi_rpu.py'), HEVC, KEEP, RPU, SRC], check=True)
     x265p += ':bframes=0'      # порядок кадров = порядок показа, чтобы вставить RPU по одному на кадр
     ENC_OUT = OUT + '.dv.hevc'
 dec = subprocess.Popen(['ffmpeg', '-v', 'quiet', '-i', SRC, '-f', 'rawvideo', '-pix_fmt', 'yuv420p10le', '-'], stdout=subprocess.PIPE)

@@ -3,8 +3,8 @@ import { AbsoluteFill, Sequence, interpolate, spring, useCurrentFrame, useVideoC
 import { Insert, InsertLayer } from "./Inserts";
 
 export type Chunk = [number, number, string]; // [start s, end s, html] — время уже по смонтированному ролику
-export type Headline = { main: string; accent?: string; tail?: string; color?: "bordeaux" | "chocolate"; until: number };
-export type OverlayProps = { headline: Headline; chunks: Chunk[]; inserts?: (Insert & { hideSubs?: boolean })[]; durationInFrames: number };
+export type Headline = { main: string; accent?: string; tail?: string; color?: "bordeaux" | "chocolate"; until: number; size?: number };
+export type OverlayProps = { headline: Headline; chunks: Chunk[]; inserts?: (Insert & { hideSubs?: boolean })[]; durationInFrames: number; fps?: number };
 
 // палитра «Тёплый кабинет» (утв. 14.11.2026)
 const ACC = { bordeaux: "#6B2430", chocolate: "#3E2A24" };
@@ -25,7 +25,7 @@ const HeadlineLayer: React.FC<{ h: Headline }> = ({ h }) => {
         {lines.map((l, i) => {
           const p = interpolate(f, [i * 4, i * 4 + 12], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: easeOut });
           return (
-            <div key={i} style={{ whiteSpace: "nowrap", font: "228px/0.86 Oswald", textTransform: "uppercase", color: "#fff",
+            <div key={i} style={{ whiteSpace: "nowrap", font: `${h.size ?? 228}px/0.86 Oswald`, textTransform: "uppercase", color: "#fff",
               textShadow: shadow, opacity: p, transform: `translateY(${(1 - p) * 60}px) scale(${1.06 - 0.06 * p})` }}
               dangerouslySetInnerHTML={{ __html: l }} />
           );
